@@ -16,6 +16,7 @@ import { Input } from '@/modules/shared/components/ui/input';
 import { Label } from '@/modules/shared/components/ui/label';
 import { ConfirmDialog } from '@/modules/shared/components/common/ConfirmDialog';
 import { DataTable, type ColumnDef } from '@/modules/shared/components/common/DataTable';
+import { ExportMenu } from '@/modules/shared/components/common/ExportMenu';
 import { ErrorState } from '@/modules/shared/components/common/ErrorState';
 import { FilterDropdown } from '@/modules/shared/components/common/FilterDropdown';
 import { LoadingSkeleton } from '@/modules/shared/components/common/LoadingSkeleton';
@@ -39,10 +40,14 @@ import {
 } from '@/modules/super-admin/queries/superAdminQueries';
 import { useResetUserPassword } from '@/modules/shared/queries/userQueries';
 import { getUserErrorMessage } from '@/modules/shared/services/userService';
-import { getSuperAdminErrorMessage } from '@/modules/super-admin/services/superAdminService';
+import {
+  getSuperAdminErrorMessage,
+  superAdminService,
+} from '@/modules/super-admin/services/superAdminService';
 import type { SuperAdmin } from '@/modules/shared/types';
 import { formatDate, formatDateTime } from '@/modules/shared/utils/formatters';
 import { normalizeApiError } from '@/modules/shared/utils/errorHandler';
+import { fetchAllPaginatedRows } from '@/modules/shared/utils/tableExport';
 import { useAppSelector } from '@/redux/hooks';
 
 const USERNAME_REGEX = /^[a-z0-9._-]+$/;
@@ -515,6 +520,41 @@ export function SuperAdminsTab() {
         data={data?.items ?? []}
         columns={columns}
         keyExtractor={(sa) => sa.id}
+        exportAction={
+          <ExportMenu<SuperAdmin>
+            fileBase="super-admins"
+            title="Super Admins"
+            sheetName="Super Admins"
+            disabled={isLoading || isError || (data?.total ?? 0) === 0}
+            columns={[
+              { header: 'Name', accessor: (sa) => sa.name },
+              { header: 'Username', accessor: (sa) => sa.username },
+              { header: 'Status', accessor: (sa) => sa.status },
+              { header: 'Emails', accessor: (sa) => (sa.emails ?? []).join(', ') },
+              { header: 'Mobile', accessor: (sa) => sa.mobile ?? '' },
+              { header: 'Email Alerts', accessor: (sa) => Boolean(sa.emailNotificationEnabled) },
+              { header: 'SMS Alerts', accessor: (sa) => Boolean(sa.smsNotificationEnabled) },
+              {
+                header: 'Last Login',
+                accessor: (sa) => (sa.lastLoginAt ? formatDateTime(sa.lastLoginAt) : ''),
+              },
+              {
+                header: 'Created',
+                accessor: (sa) => (sa.createdAt ? formatDate(sa.createdAt) : ''),
+              },
+            ]}
+            getRows={() =>
+              fetchAllPaginatedRows((exportPage, exportLimit) =>
+                superAdminService.getSuperAdmins({
+                  page: exportPage,
+                  limit: exportLimit,
+                  search: debouncedSearch,
+                  status: statusFilter,
+                })
+              )
+            }
+          />
+        }
         isLoading={isLoading}
         isError={isError}
         errorMessage={getSuperAdminErrorMessage(error, 'Unable to load Super Admins.')}

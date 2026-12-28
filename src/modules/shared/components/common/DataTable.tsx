@@ -34,6 +34,7 @@ interface DataTableProps<T> {
   totalPages?: number;
   onPageChange?: (page: number) => void;
   onRowClick?: (row: T) => void;
+  exportAction?: React.ReactNode;
 }
 
 export function DataTable<T>({
@@ -55,6 +56,7 @@ export function DataTable<T>({
   totalPages = 1,
   onPageChange,
   onRowClick,
+  exportAction,
 }: DataTableProps<T>) {
   if (isLoading) {
     return (
@@ -74,6 +76,11 @@ export function DataTable<T>({
 
   return (
     <Card className="overflow-hidden">
+      {exportAction && (
+        <div className="flex items-center justify-end border-b border-[#E2E8F0] bg-white px-4 py-2.5">
+          {exportAction}
+        </div>
+      )}
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-left text-[15px]">
           <thead>

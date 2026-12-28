@@ -30,6 +30,7 @@ import { Select } from '@/modules/shared/components/ui/select';
 import { Textarea } from '@/modules/shared/components/ui/textarea';
 import { ConfirmDialog } from '@/modules/shared/components/common/ConfirmDialog';
 import { DataTable, type ColumnDef } from '@/modules/shared/components/common/DataTable';
+import { ExportMenu } from '@/modules/shared/components/common/ExportMenu';
 import { FilterDropdown } from '@/modules/shared/components/common/FilterDropdown';
 import { PageHeader } from '@/modules/shared/components/common/PageHeader';
 import { SearchInput } from '@/modules/shared/components/common/SearchInput';
@@ -44,14 +45,18 @@ import {
   useReturnDevicesBulk,
 } from '@/modules/shared/queries/deviceQueries';
 import { useAllPlaces } from '@/modules/shared/queries/placeQueries';
-import { getDeviceErrorMessage } from '@/modules/shared/services/deviceService';
+import { deviceService, getDeviceErrorMessage } from '@/modules/shared/services/deviceService';
 import {
   useAllOrganizations,
   useOrganization,
 } from '@/modules/super-admin/queries/organizationQueries';
 import type { Device } from '@/modules/shared/types';
 import { normalizeApiError } from '@/modules/shared/utils/errorHandler';
-import { formatRelativeTime } from '@/modules/shared/utils/formatters';
+import { formatDateTime, formatRelativeTime } from '@/modules/shared/utils/formatters';
+import {
+  fetchAllPaginatedRows,
+  type ExportColumn,
+} from '@/modules/shared/utils/tableExport';
 import { DeviceActionModals } from './DeviceActionModals';
 import {
   ALLOWED_NEXT_DEVICE_STATUSES,
@@ -600,6 +605,59 @@ export function DeviceManagementView({
         data={data?.items ?? []}
         columns={columns}
         keyExtractor={(d) => d.id}
+        exportAction={
+          <ExportMenu<Device>
+            fileBase="devices"
+            title="Devices"
+            sheetName="Devices"
+            disabled={isLoading || isError || (data?.total ?? 0) === 0}
+            columns={
+              [
+                { header: 'Serial No', accessor: (d) => d.serialNo },
+                { header: 'Name', accessor: (d) => d.name ?? '' },
+                { header: 'Status', accessor: (d) => DEVICE_STATUS_LABELS[d.status] ?? d.status },
+                ...(!isUserMode
+                  ? [
+                      {
+                        header: 'Organization',
+                        accessor: (d: Device) => d.currentAssignment?.org.name ?? '',
+                      },
+                    ]
+                  : []),
+                {
+                  header: 'Location',
+                  accessor: (d) => d.currentAssignment?.place.name ?? '',
+                },
+                {
+                  header: 'Type',
+                  accessor: (d) => d.currentAssignment?.place.type ?? '',
+                },
+                { header: 'Mic', accessor: (d) => d.hasMic },
+                {
+                  header: 'Last Seen',
+                  accessor: (d) => (d.lastSeenAt ? formatDateTime(d.lastSeenAt) : ''),
+                },
+                {
+                  header: 'Last Health',
+                  accessor: (d) => (d.lastHealthAt ? formatDateTime(d.lastHealthAt) : ''),
+                },
+              ] satisfies ExportColumn<Device>[]
+            }
+            getRows={() =>
+              fetchAllPaginatedRows((exportPage, exportLimit) =>
+                deviceService.getDevices({
+                  page: exportPage,
+                  limit: exportLimit,
+                  search: debouncedSearch,
+                  status: isSuperAdmin ? statusFilter : 'ASSIGNED',
+                  excludeStatus: isSuperAdmin ? 'RETURNED' : undefined,
+                  orgId: effectiveOrgId,
+                  placeId: placeFilter === 'ALL' ? undefined : placeFilter,
+                })
+              )
+            }
+          />
+        }
         isLoading={isLoading}
         isError={isError}
         errorMessage={getDeviceErrorMessage(error, 'Unable to load devices.')}

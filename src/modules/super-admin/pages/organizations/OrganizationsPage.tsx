@@ -19,6 +19,7 @@ import { Select } from '@/modules/shared/components/ui/select';
 import { Switch } from '@/modules/shared/components/ui/switch';
 import { ConfirmDialog } from '@/modules/shared/components/common/ConfirmDialog';
 import { DataTable, type ColumnDef } from '@/modules/shared/components/common/DataTable';
+import { ExportMenu } from '@/modules/shared/components/common/ExportMenu';
 import { ErrorState } from '@/modules/shared/components/common/ErrorState';
 import { FilterDropdown } from '@/modules/shared/components/common/FilterDropdown';
 import { LoadingSkeleton } from '@/modules/shared/components/common/LoadingSkeleton';
@@ -38,6 +39,7 @@ import {
 } from '@/modules/super-admin/queries/organizationQueries';
 import {
   getOrganizationErrorMessage,
+  organizationService,
   type UpdateOrganizationPayload,
   type UpdateOrganizationPlacePayload,
 } from '@/modules/super-admin/services/organizationService';
@@ -45,6 +47,7 @@ import { useDebounce } from '@/modules/shared/hooks/useDebounce';
 import { useAppSelector } from '@/redux/hooks';
 import type { EntityStatus, Organization } from '@/modules/shared/types';
 import { formatDate } from '@/modules/shared/utils/formatters';
+import { fetchAllPaginatedRows } from '@/modules/shared/utils/tableExport';
 
 const placeRowSchema = z.object({
   placeId: z.string().optional(),
@@ -594,6 +597,36 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
         data={data?.items ?? []}
         columns={columns}
         keyExtractor={(o) => o.id}
+        exportAction={
+          <ExportMenu<Organization>
+            fileBase="organizations"
+            title="Organizations"
+            sheetName="Organizations"
+            disabled={isLoading || isError || (data?.total ?? 0) === 0}
+            columns={[
+              { header: 'Organization', accessor: (o) => o.name },
+              { header: 'Status', accessor: (o) => o.status },
+              { header: 'Places', accessor: (o) => o.totalPlaces ?? o.placesCount ?? 0, isNumber: true },
+              { header: 'Users', accessor: (o) => o.totalUsers ?? 0, isNumber: true },
+              { header: 'Admins', accessor: (o) => o.totalAdmins ?? 0, isNumber: true },
+              { header: 'Active Devices', accessor: (o) => o.activeDevices ?? 0, isNumber: true },
+              { header: 'Contact Person', accessor: (o) => o.contactPerson },
+              { header: 'Phone', accessor: (o) => o.phone },
+              { header: 'Address', accessor: (o) => o.address },
+              { header: 'Created', accessor: (o) => (o.createdAt ? formatDate(o.createdAt) : '') },
+            ]}
+            getRows={() =>
+              fetchAllPaginatedRows((exportPage, exportLimit) =>
+                organizationService.list({
+                  page: exportPage,
+                  pageSize: exportLimit,
+                  search: debouncedSearch,
+                  status: statusFilter,
+                })
+              )
+            }
+          />
+        }
         isLoading={isLoading}
         isError={isError}
         errorMessage={getOrganizationErrorMessage(error, 'Unable to load organizations.')}

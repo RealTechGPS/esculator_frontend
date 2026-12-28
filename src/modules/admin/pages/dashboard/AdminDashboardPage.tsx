@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '@/modules/shared/components/ui/button';
 import { AlertDashboardSection } from '@/modules/shared/components/alerts/AlertDashboardSection';
 import { DataTable, type ColumnDef } from '@/modules/shared/components/common/DataTable';
+import { ExportMenu } from '@/modules/shared/components/common/ExportMenu';
 import { ErrorState } from '@/modules/shared/components/common/ErrorState';
 import { LoadingSkeleton } from '@/modules/shared/components/common/LoadingSkeleton';
 import { PageHeader } from '@/modules/shared/components/common/PageHeader';
@@ -12,10 +13,12 @@ import { ROUTES } from '@/config/routes';
 import { useDevices } from '@/modules/shared/queries/deviceQueries';
 import { usePlaces } from '@/modules/shared/queries/placeQueries';
 import { useUsers } from '@/modules/shared/queries/userQueries';
+import { deviceService } from '@/modules/shared/services/deviceService';
 import { useAppSelector } from '@/redux/hooks';
 import type { Device } from '@/modules/shared/types';
 import { getReadableErrorMessage } from '@/modules/shared/utils/errorHandler';
-import { formatRelativeTime } from '@/modules/shared/utils/formatters';
+import { formatDateTime, formatRelativeTime } from '@/modules/shared/utils/formatters';
+import { fetchAllPaginatedRows } from '@/modules/shared/utils/tableExport';
 
 export function AdminDashboardPage() {
   const navigate = useNavigate();
@@ -177,6 +180,39 @@ export function AdminDashboardPage() {
           data={devices}
           columns={deviceColumns}
           keyExtractor={(device) => device.id}
+          exportAction={
+            <ExportMenu<Device>
+              fileBase="assigned-devices"
+              title="Assigned Devices"
+              subtitle={activeOrg?.name ? `Organization: ${activeOrg.name}` : undefined}
+              sheetName="Assigned Devices"
+              disabled={devices.length === 0}
+              columns={[
+                { header: 'Serial No', accessor: (d) => d.serialNo },
+                { header: 'Name', accessor: (d) => d.name ?? '' },
+                { header: 'Status', accessor: (d) => d.status },
+                {
+                  header: 'Location',
+                  accessor: (d) => d.currentAssignment?.place.name ?? '',
+                },
+                { header: 'Mic', accessor: (d) => d.hasMic },
+                {
+                  header: 'Last Seen',
+                  accessor: (d) => (d.lastSeenAt ? formatDateTime(d.lastSeenAt) : ''),
+                },
+              ]}
+              getRows={() =>
+                fetchAllPaginatedRows((exportPage, exportLimit) =>
+                  deviceService.getDevices({
+                    page: exportPage,
+                    limit: exportLimit,
+                    status: 'ASSIGNED',
+                    orgId: selectedOrgId,
+                  })
+                )
+              }
+            />
+          }
           onRowClick={(device) => navigate(ROUTES.ADMIN.CAMERA_DETAILS(device.id))}
           emptyTitle="No devices assigned to this organization"
         />

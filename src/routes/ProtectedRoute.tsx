@@ -1,4 +1,4 @@
-import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { Navigate, Outlet } from 'react-router-dom';
 import { ROUTES } from '@/config/routes';
 import { useAuth } from '@/modules/shared/hooks/useAuth';
 import { usePermissions } from '@/modules/shared/hooks/usePermissions';
@@ -9,12 +9,11 @@ interface ProtectedRouteProps {
 }
 
 export function ProtectedRoute({ allowedRoles }: ProtectedRouteProps) {
-  const location = useLocation();
   const { isAuthenticated, user } = useAuth();
   const { hasRole } = usePermissions();
 
   if (!isAuthenticated || !user) {
-    return <Navigate to={ROUTES.LOGIN} state={{ from: location }} replace />;
+    return <Navigate to={ROUTES.LOGIN} replace />;
   }
 
   if (allowedRoles && !hasRole(allowedRoles)) {

@@ -1,4 +1,4 @@
-import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { Navigate, Outlet } from 'react-router-dom';
 import { ROUTES } from '@/config/routes';
 import { useAppSelector } from '@/redux/hooks';
 
@@ -7,11 +7,10 @@ interface SuperAdminRouteProps {
 }
 
 export function SuperAdminRoute({ strict = false }: SuperAdminRouteProps) {
-  const location = useLocation();
   const { isAuthenticated, user, role } = useAppSelector((s) => s.auth);
 
   if (!isAuthenticated || !user) {
-    return <Navigate to={ROUTES.LOGIN} state={{ from: location }} replace />;
+    return <Navigate to={ROUTES.LOGIN} replace />;
   }
 
   const allowed = strict ? role === 'Super Admin' : role === 'Super Admin' || role === 'Admin';

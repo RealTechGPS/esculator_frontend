@@ -48,7 +48,7 @@ export function AppSidebar({ items, panelLabel }: AppSidebarProps) {
     setLoggingOut(true);
     try {
       await authService.logout().catch(() => undefined);
-      navigate(ROUTES.LOGIN);
+      navigate(ROUTES.LOGIN, { replace: true });
       lockHistoryFloorAtCurrent();
       queryClient.clear();
       dispatch(clearSession());

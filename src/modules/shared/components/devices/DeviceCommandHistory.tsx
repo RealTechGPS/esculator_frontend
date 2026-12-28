@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { format } from 'date-fns';
 import { DataTable, type ColumnDef } from '@/modules/shared/components/common/DataTable';
+import { ExportMenu } from '@/modules/shared/components/common/ExportMenu';
 import { FilterDropdown } from '@/modules/shared/components/common/FilterDropdown';
 import {
   COMMAND_STATUSES,
@@ -11,7 +12,9 @@ import {
   getCommandStepIndex,
 } from '@/modules/shared/constants/alerts';
 import { useDeviceCommands } from '@/modules/shared/queries/deviceCommandQueries';
+import { deviceCommandService } from '@/modules/shared/services/deviceCommandService';
 import type { CommandStatus, CommandType, DeviceCommand } from '@/modules/shared/types';
+import { fetchAllPaginatedRows } from '@/modules/shared/utils/tableExport';
 
 export function CommandStatusBadge({ status }: { status: CommandStatus }) {
   return (
@@ -155,6 +158,52 @@ export function DeviceCommandHistory({ deviceId }: { deviceId: string }) {
         data={historyQuery.data?.items ?? []}
         columns={historyColumns}
         keyExtractor={(c) => c.id}
+        exportAction={
+          <ExportMenu<DeviceCommand>
+            fileBase="device-command-history"
+            title="Command History"
+            sheetName="Command History"
+            disabled={
+              historyQuery.isLoading ||
+              historyQuery.isError ||
+              (historyQuery.data?.total ?? 0) === 0
+            }
+            columns={[
+              { header: 'Request ID', accessor: (c) => c.requestId },
+              {
+                header: 'Command',
+                accessor: (c) => COMMAND_TYPE_LABELS[c.command] ?? c.command,
+              },
+              { header: 'Status', accessor: (c) => c.status },
+              { header: 'Step', accessor: (c) => c.step ?? '' },
+              { header: 'Error Code', accessor: (c) => c.errorCode ?? '' },
+              {
+                header: 'Requested',
+                accessor: (c) => format(new Date(c.requestedAt), 'dd MMM yyyy, HH:mm:ss'),
+              },
+              {
+                header: 'Responded',
+                accessor: (c) =>
+                  c.respondedAt ? format(new Date(c.respondedAt), 'dd MMM yyyy, HH:mm:ss') : '',
+              },
+              {
+                header: 'Completed',
+                accessor: (c) =>
+                  c.completedAt ? format(new Date(c.completedAt), 'dd MMM yyyy, HH:mm:ss') : '',
+              },
+            ]}
+            getRows={() =>
+              fetchAllPaginatedRows((exportPage, exportLimit) =>
+                deviceCommandService.listDeviceCommands(deviceId, {
+                  page: exportPage,
+                  limit: exportLimit,
+                  ...(historyCommand !== 'ALL' ? { command: historyCommand } : {}),
+                  ...(historyStatus !== 'ALL' ? { status: historyStatus } : {}),
+                })
+              )
+            }
+          />
+        }
         isLoading={historyQuery.isLoading}
         isError={historyQuery.isError}
         errorMessage="Unable to load command history."
