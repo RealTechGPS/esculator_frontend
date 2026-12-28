@@ -348,6 +348,8 @@ export interface Alert {
   device: { id: string; serialNo: string; name: string | null } | null;
   hasImage: boolean;
   hasVideo: boolean;
+  imageName: string | null;
+  videoName: string | null;
   rawPayload?: Record<string, unknown> | null;
 }
 

@@ -1,5 +1,5 @@
 import { ArrowLeft, Camera, ExternalLink, MapPin, ShieldCheck, Users } from 'lucide-react';
-import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Button } from '@/modules/shared/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/modules/shared/components/ui/card';
 import { ErrorState } from '@/modules/shared/components/common/ErrorState';
@@ -12,17 +12,25 @@ import { useOrganization } from '@/modules/super-admin/queries/organizationQueri
 import { getOrganizationErrorMessage } from '@/modules/super-admin/services/organizationService';
 import { normalizeApiError } from '@/modules/shared/utils/errorHandler';
 import { formatDate, formatDateTime } from '@/modules/shared/utils/formatters';
+import { useSafeBack } from '@/modules/shared/hooks/useSafeBack';
 import { useAppSelector } from '@/redux/hooks';
 
 export function OrganizationDetailsPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const currentUser = useAppSelector((s) => s.auth.user);
   const selectedOrgId = useAppSelector((s) => s.auth.selectedOrgId);
   const isSuperAdmin = currentUser?.role === 'Super Admin';
   const isOrgAdmin = currentUser?.role === 'Admin';
   const orgsRoute = isSuperAdmin ? ROUTES.SUPER_ADMIN.ORGANIZATIONS : ROUTES.ADMIN.DASHBOARD;
   const dashboardRoute = isSuperAdmin ? ROUTES.SUPER_ADMIN.DASHBOARD : ROUTES.ADMIN.DASHBOARD;
+  const fromState = (location.state as { from?: string } | null)?.from;
+  const { canGoBack, previousPathname, goBack } = useSafeBack(orgsRoute);
+  const cameFromOrgs =
+    isSuperAdmin &&
+    (fromState === 'organizations' || previousPathname === ROUTES.SUPER_ADMIN.ORGANIZATIONS);
+  const backLabel = !canGoBack || cameFromOrgs ? 'Back to Organizations' : 'Back';
 
   const isAdminOrgBlocked =
     isOrgAdmin &&
@@ -50,9 +58,9 @@ export function OrganizationDetailsPage() {
             message="This organization does not exist or is not assigned to your account."
           />
           <div className="flex justify-center">
-            <Button variant="outline" onClick={() => navigate(orgsRoute)}>
+            <Button variant="outline" onClick={goBack}>
               <ArrowLeft className="h-4 w-4" />
-              Back to Organizations
+              {backLabel}
             </Button>
           </div>
         </div>
@@ -92,9 +100,9 @@ export function OrganizationDetailsPage() {
                 <ExternalLink className="h-4 w-4" />
                 Manage Devices
               </Button>
-              <Button variant="outline" onClick={() => navigate(orgsRoute)}>
+              <Button variant="outline" onClick={goBack}>
                 <ArrowLeft className="h-4 w-4" />
-                Back to Organizations
+                {backLabel}
               </Button>
             </div>
           ) : undefined

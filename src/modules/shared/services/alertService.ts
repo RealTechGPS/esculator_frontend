@@ -37,6 +37,8 @@ interface BackendAlert {
   device?: { id: number | string; serialNo: string; name?: string | null } | null;
   hasImage?: boolean;
   hasVideo?: boolean;
+  imageName?: string | null;
+  videoName?: string | null;
   rawPayload?: Record<string, unknown> | null;
 }
 
@@ -85,24 +87,10 @@ function mapBackendAlert(raw: BackendAlert): Alert {
       : null,
     hasImage: Boolean(raw.hasImage),
     hasVideo: Boolean(raw.hasVideo),
+    imageName: raw.imageName ?? null,
+    videoName: raw.videoName ?? null,
     ...(raw.rawPayload !== undefined ? { rawPayload: raw.rawPayload } : {}),
   };
-}
-
-/**
- * Always return a relative same-origin path so session cookies are sent
- * both through Vite's dev proxy and under a same-origin production reverse proxy.
- */
-export function getAlertMediaUrl(
-  id: string | number,
-  kind: 'image' | 'video',
-  download = false
-): string {
-  const base =
-    kind === 'image'
-      ? API_CONFIG.endpoints.ALERTS.image(id)
-      : API_CONFIG.endpoints.ALERTS.video(id);
-  return download ? `${base}?download=1` : base;
 }
 
 export function getAlertErrorMessage(error: unknown, fallback: string): string {

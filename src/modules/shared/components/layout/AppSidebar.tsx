@@ -10,6 +10,7 @@ import { authService } from '@/modules/shared/services/authService';
 import { useAppDispatch, useAppSelector } from '@/redux/hooks';
 import { clearSession } from '@/redux/slices/authSlice';
 import { setMobileMenuOpen } from '@/redux/slices/uiSlice';
+import { lockHistoryFloorAtCurrent } from '@/modules/shared/utils/historyGuard';
 import { cn } from '@/modules/shared/utils/cn';
 import logo from "../../../../assets/icons/aiescalator_logo.svg"
 
@@ -47,11 +48,12 @@ export function AppSidebar({ items, panelLabel }: AppSidebarProps) {
     setLoggingOut(true);
     try {
       await authService.logout().catch(() => undefined);
+      navigate(ROUTES.LOGIN);
+      lockHistoryFloorAtCurrent();
       queryClient.clear();
       dispatch(clearSession());
       dispatch(setMobileMenuOpen(false));
       setLogoutConfirmOpen(false);
-      navigate(ROUTES.LOGIN, { replace: true });
     } finally {
       setLoggingOut(false);
     }

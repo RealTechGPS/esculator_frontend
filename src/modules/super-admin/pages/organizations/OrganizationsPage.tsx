@@ -493,7 +493,7 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
             variant="ghost"
             size="icon"
             title="View details"
-            onClick={() => navigate(detailsRoute(org.id))}
+            onClick={() => navigate(detailsRoute(org.id), { state: { from: 'organizations' } })}
           >
             <Eye className="h-4 w-4" />
           </Button>
@@ -606,7 +606,7 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
         emptyTitle={
           debouncedSearch ? 'No organizations match your search' : 'No organizations found'
         }
-        onRowClick={(o) => navigate(detailsRoute(o.id))}
+        onRowClick={(o) => navigate(detailsRoute(o.id), { state: { from: 'organizations' } })}
       />
 
       {/* Create / Edit Organization & Locations Modal */}

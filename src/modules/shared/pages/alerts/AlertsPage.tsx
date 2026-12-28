@@ -389,7 +389,6 @@ export function AlertsPage({ panelMode = 'user', title = 'Alerts', fixedOrgId }:
       <AlertDetailDialog
         alertId={selectedAlertId}
         isSuperAdmin={isSuperAdmin}
-        canDownload={panelMode === 'super-admin' || panelMode === 'admin'}
         onClose={() => setSelectedAlertId('')}
       />
     </div>
