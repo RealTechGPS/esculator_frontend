@@ -11,6 +11,8 @@ import { LoadingSkeleton } from '@/modules/shared/components/common/LoadingSkele
 import { PageHeader } from '@/modules/shared/components/common/PageHeader';
 import { Pagination } from '@/modules/shared/components/common/Pagination';
 import { SearchInput } from '@/modules/shared/components/common/SearchInput';
+import { AlertSeverityBadge } from '@/modules/shared/components/alerts/AlertBadges';
+import { ALERT_TYPE_LABELS } from '@/modules/shared/constants/alerts';
 import { MediaViewerDialog } from '@/modules/shared/components/media/MediaViewerDialog';
 import { useAuth } from '@/modules/shared/hooks/useAuth';
 import { useMediaDevices, useMediaFiles } from '@/modules/shared/queries/mediaQueries';
@@ -41,6 +43,36 @@ function toLocalEndIso(dateStr: string): string | undefined {
   return new Date(y, m - 1, d, 23, 59, 59, 999).toISOString();
 }
 
+function getAlertDisplayTitle(file: MediaFile): string {
+  if (file.title?.trim()) return file.title.trim();
+  if (file.type) return ALERT_TYPE_LABELS[file.type] ?? file.type;
+  return file.name;
+}
+
+function MediaTileMeta({ file }: { file: MediaFile }) {
+  const displayTitle = getAlertDisplayTitle(file);
+  const occurredTimestamp = file.occurredAt || file.modifiedAt;
+
+  return (
+    <div className="space-y-1.5 p-3">
+      <div className="flex items-center justify-between gap-2">
+        {file.severity ? <AlertSeverityBadge severity={file.severity} /> : <span />}
+        <span className="text-[11px] font-medium text-slate-500 whitespace-nowrap">
+          {format(new Date(occurredTimestamp), 'dd MMM, HH:mm')}
+        </span>
+      </div>
+      <p className="truncate text-[13px] font-semibold text-slate-900" title={displayTitle}>
+        {displayTitle}
+      </p>
+      {file.description && (
+        <p className="line-clamp-2 text-[12px] leading-snug text-slate-600" title={file.description}>
+          {file.description}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function ImageTile({
   serialNo,
   file,
@@ -57,7 +89,8 @@ function ImageTile({
     <button
       type="button"
       onClick={onOpen}
-      className="group overflow-hidden rounded-[12px] border border-[#E2E8F0] bg-white text-left transition hover:border-slate-300 hover:shadow-sm cursor-pointer"
+      title={file.name}
+      className="group flex flex-col overflow-hidden rounded-[12px] border border-[#E2E8F0] bg-white text-left transition hover:border-slate-300 hover:shadow-sm cursor-pointer"
     >
       <div className="relative flex aspect-video w-full items-center justify-center bg-slate-100">
         {failed || !imageUrl ? (
@@ -67,7 +100,7 @@ function ImageTile({
         ) : (
           <img
             src={imageUrl}
-            alt={file.name}
+            alt={getAlertDisplayTitle(file)}
             loading="lazy"
             decoding="async"
             className="h-full w-full object-cover transition group-hover:scale-[1.02]"
@@ -75,14 +108,7 @@ function ImageTile({
           />
         )}
       </div>
-      <div className="space-y-0.5 p-2.5">
-        <p className="truncate font-mono text-xs font-medium text-slate-900" title={file.name}>
-          {file.name}
-        </p>
-        <p className="text-[11px] text-slate-500">
-          {format(new Date(file.modifiedAt), 'dd MMM yyyy, HH:mm')}
-        </p>
-      </div>
+      <MediaTileMeta file={file} />
     </button>
   );
 }
@@ -131,7 +157,8 @@ function VideoTile({
     <button
       type="button"
       onClick={onOpen}
-      className="group overflow-hidden rounded-[12px] border border-[#E2E8F0] bg-white text-left transition hover:border-slate-300 hover:shadow-sm cursor-pointer"
+      title={file.name}
+      className="group flex flex-col overflow-hidden rounded-[12px] border border-[#E2E8F0] bg-white text-left transition hover:border-slate-300 hover:shadow-sm cursor-pointer"
     >
       <div
         ref={containerRef}
@@ -140,7 +167,7 @@ function VideoTile({
         {hasPoster && posterUrl ? (
           <img
             src={posterUrl}
-            alt={file.name}
+            alt={getAlertDisplayTitle(file)}
             loading="lazy"
             decoding="async"
             className="h-full w-full object-cover transition group-hover:scale-[1.02]"
@@ -169,14 +196,7 @@ function VideoTile({
           </div>
         </div>
       </div>
-      <div className="space-y-0.5 p-2.5">
-        <p className="truncate font-mono text-xs font-medium text-slate-900" title={file.name}>
-          {file.name}
-        </p>
-        <p className="text-[11px] text-slate-500">
-          {format(new Date(file.modifiedAt), 'dd MMM yyyy, HH:mm')}
-        </p>
-      </div>
+      <MediaTileMeta file={file} />
     </button>
   );
 }

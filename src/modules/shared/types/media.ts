@@ -1,4 +1,4 @@
-import type { EquipmentType, Pagination } from '@/modules/shared/types';
+import type { AlertSeverity, AlertType, EquipmentType, Pagination } from '@/modules/shared/types';
 
 export type MediaKind = 'image' | 'video';
 
@@ -20,11 +20,20 @@ export interface MediaDevice {
 
 export interface MediaFile {
   id?: string;
+  eventId?: string;
+  scenario?: number;
+  operatingMode?: string | null;
+  type?: AlertType;
+  severity?: AlertSeverity;
+  title?: string | null;
+  description?: string | null;
   name: string;
   kind: MediaKind;
   serialNo?: string;
   size?: number | null;
   modifiedAt: string;
+  occurredAt?: string;
+  receivedAt?: string;
   contentType: string;
   posterName?: string | null;
 }
