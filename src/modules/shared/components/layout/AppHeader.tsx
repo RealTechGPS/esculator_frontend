@@ -20,6 +20,7 @@ import { authService } from '@/modules/shared/services/authService';
 import { useAppDispatch, useAppSelector } from '@/redux/hooks';
 import { clearSession } from '@/redux/slices/authSlice';
 import { setMobileMenuOpen, toggleSidebar } from '@/redux/slices/uiSlice';
+import { lockHistoryFloorAtCurrent } from '@/modules/shared/utils/historyGuard';
 import rtslogo from '../../../../assets/icons/rts_logo.png';
 
 export function AppHeader() {
@@ -44,10 +45,11 @@ export function AppHeader() {
     setLoggingOut(true);
     try {
       await authService.logout().catch(() => undefined);
+      navigate(ROUTES.LOGIN);
+      lockHistoryFloorAtCurrent();
       queryClient.clear();
       dispatch(clearSession());
       setLogoutConfirmOpen(false);
-      navigate(ROUTES.LOGIN, { replace: true });
     } finally {
       setLoggingOut(false);
     }

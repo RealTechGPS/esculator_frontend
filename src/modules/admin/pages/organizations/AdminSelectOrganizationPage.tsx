@@ -7,6 +7,7 @@ import { EmptyState } from '@/modules/shared/components/common/EmptyState';
 import { ROUTES } from '@/config/routes';
 import { queryClient } from '@/modules/shared/queries/queryClient';
 import { authService } from '@/modules/shared/services/authService';
+import { lockHistoryFloorAtCurrent } from '@/modules/shared/utils/historyGuard';
 import { useAppDispatch, useAppSelector } from '@/redux/hooks';
 import { clearSession, setSelectedOrgId } from '@/redux/slices/authSlice';
 import logo from '@/assets/icons/aiescalator_logo.svg';
@@ -34,7 +35,8 @@ export function AdminSelectOrganizationPage() {
       queryClient.clear();
     }
     dispatch(setSelectedOrgId(orgId));
-    navigate(ROUTES.ADMIN.DASHBOARD, { replace: true });
+    navigate(ROUTES.ADMIN.DASHBOARD);
+    lockHistoryFloorAtCurrent();
   };
 
   const handleLogout = async () => {
@@ -42,10 +44,11 @@ export function AdminSelectOrganizationPage() {
     setLoggingOut(true);
     try {
       await authService.logout().catch(() => undefined);
+      navigate(ROUTES.LOGIN);
+      lockHistoryFloorAtCurrent();
       queryClient.clear();
       dispatch(clearSession());
       setLogoutConfirmOpen(false);
-      navigate(ROUTES.LOGIN, { replace: true });
     } finally {
       setLoggingOut(false);
     }

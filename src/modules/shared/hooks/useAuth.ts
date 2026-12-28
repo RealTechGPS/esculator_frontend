@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ROUTES } from '@/config/routes';
 import { queryClient } from '@/modules/shared/queries/queryClient';
 import { authService } from '@/modules/shared/services/authService';
+import { lockHistoryFloorAtCurrent } from '@/modules/shared/utils/historyGuard';
 import { useAppDispatch, useAppSelector } from '@/redux/hooks';
 import { clearSession } from '@/redux/slices/authSlice';
 
@@ -25,9 +26,10 @@ export function useAuth() {
 
   const logout = useCallback(async () => {
     await authService.logout().catch(() => undefined);
+    navigate(ROUTES.LOGIN);
+    lockHistoryFloorAtCurrent();
     queryClient.clear();
     dispatch(clearSession());
-    navigate(ROUTES.LOGIN, { replace: true });
   }, [dispatch, navigate]);
 
   return {

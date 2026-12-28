@@ -1,40 +1,36 @@
 import { useEffect, useRef, useState } from 'react';
 import { format } from 'date-fns';
-import { Download } from 'lucide-react';
-import { Button } from '@/modules/shared/components/ui/button';
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
 } from '@/modules/shared/components/ui/dialog';
-import { formatFileSize, getMediaFileUrl } from '@/modules/shared/services/mediaService';
+import { buildDirectMediaUrl } from '@/modules/shared/services/mediaService';
 import type { MediaFile } from '@/modules/shared/types/media';
 
 interface MediaViewerDialogProps {
-  deviceId: string;
+  serialNo: string;
   file: MediaFile | null;
-  canDownload: boolean;
   onClose: () => void;
 }
 
 export function MediaViewerDialog({
-  deviceId,
+  serialNo,
   file,
-  canDownload,
   onClose,
 }: MediaViewerDialogProps) {
   const [failedKey, setFailedKey] = useState('');
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const currentKey = file ? `${deviceId}:${file.kind}:${file.name}` : '';
-  const hasError = Boolean(currentKey) && failedKey === currentKey;
+  const resolvedSerial = file?.serialNo || serialNo;
+  const currentKey = file ? `${resolvedSerial}:${file.kind}:${file.name}` : '';
 
-  const viewUrl = file ? getMediaFileUrl(deviceId, file.kind, file.name, false) : '';
+  const viewUrl = file ? buildDirectMediaUrl(resolvedSerial, file.kind, file.name) : '';
   const posterUrl =
     file && file.kind === 'video' && file.posterName
-      ? getMediaFileUrl(deviceId, 'image', file.posterName, false)
+      ? buildDirectMediaUrl(resolvedSerial, 'image', file.posterName) || undefined
       : undefined;
-  const downloadUrl = file ? getMediaFileUrl(deviceId, file.kind, file.name, true) : '';
+  const hasError = Boolean(currentKey) && (failedKey === currentKey || !viewUrl);
 
   useEffect(() => {
     if (!file || file.kind !== 'video' || hasError) return;
@@ -83,21 +79,11 @@ export function MediaViewerDialog({
               />
             )}
 
-            <div className="flex flex-col gap-3 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-xs sm:flex-row sm:items-center sm:justify-between">
-              <div className="space-y-1">
-                <p className="font-mono font-medium text-slate-900 break-all">{file.name}</p>
-                <p className="text-slate-600">
-                  {formatFileSize(file.size)} · {format(new Date(file.modifiedAt), 'dd MMM yyyy, HH:mm:ss')}
-                </p>
-              </div>
-              {canDownload && (
-                <Button asChild variant="outline" size="sm" className="shrink-0">
-                  <a href={downloadUrl} download={file.name}>
-                    <Download className="h-4 w-4" />
-                    Download
-                  </a>
-                </Button>
-              )}
+            <div className="rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-xs space-y-1">
+              <p className="font-mono font-medium text-slate-900 break-all">{file.name}</p>
+              <p className="text-slate-600">
+                {format(new Date(file.modifiedAt), 'dd MMM yyyy, HH:mm:ss')}
+              </p>
             </div>
           </div>
         )}

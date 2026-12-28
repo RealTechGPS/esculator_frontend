@@ -19,9 +19,11 @@ export interface MediaDevice {
 }
 
 export interface MediaFile {
+  id?: string;
   name: string;
   kind: MediaKind;
-  size: number;
+  serialNo?: string;
+  size?: number | null;
   modifiedAt: string;
   contentType: string;
   posterName?: string | null;
@@ -49,6 +51,7 @@ export interface MediaDevicesResult {
 }
 
 export interface MediaFilesResult {
+  serialNo?: string;
   items: MediaFile[];
   pagination: Pagination;
   truncated: boolean;

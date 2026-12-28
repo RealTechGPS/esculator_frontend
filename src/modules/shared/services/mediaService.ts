@@ -1,4 +1,5 @@
 import { API_CONFIG } from '@/config/apiConfig';
+import { env } from '@/config/env';
 import { apiClient } from '@/modules/shared/services/apiClient';
 import type { APIResponse, EquipmentType, Pagination } from '@/modules/shared/types';
 import type {
@@ -27,7 +28,8 @@ interface BackendMediaDevicesResponse {
 }
 
 interface BackendMediaFilesResponse {
-  items: MediaFile[];
+  serialNo?: string;
+  items: Array<Omit<MediaFile, 'id'> & { id?: number | string }>;
   pagination: Pagination;
   truncated: boolean;
 }
@@ -46,30 +48,26 @@ function mapDevice(raw: BackendMediaDevice): MediaDevice {
 }
 
 /**
- * Always return a relative same-origin path so session cookies are sent
- * both through Vite's dev proxy and under a same-origin production reverse proxy.
+ * Build a direct HTTPS media URL from VITE_MEDIA_BASE_URL:
+ *   <VITE_MEDIA_BASE_URL>/<serialNo>/<Images|Videos>/<fileName>
  */
-export function getMediaFileUrl(
-  deviceId: string | number,
+export function buildDirectMediaUrl(
+  serialNo: string | null | undefined,
   kind: MediaKind,
-  name: string,
-  download = false
+  fileName: string | null | undefined
 ): string {
-  return API_CONFIG.endpoints.MEDIA.file(deviceId, kind, name, download);
+  const base = env.mediaBaseUrl;
+  const cleanSerial = serialNo?.trim() ?? '';
+  const cleanName = fileName?.trim() ?? '';
+  if (!base || !cleanSerial || !cleanName) return '';
+  const folder = kind === 'image' ? 'Images' : 'Videos';
+  return `${base}/${encodeURIComponent(cleanSerial)}/${folder}/${encodeURIComponent(cleanName)}`;
 }
 
 export function getMediaErrorMessage(error: unknown, fallback: string): string {
   const normalized = normalizeApiError(error, fallback);
   if (normalized.status === 401) {
     return 'Your session has expired. Please log in again.';
-  }
-  if (normalized.status === 503) {
-    return normalized.message?.toLowerCase().includes('busy')
-      ? 'Media service is busy. Please try again shortly.'
-      : 'Media service is not configured';
-  }
-  if (normalized.status === 502) {
-    return 'Unable to retrieve media from server. Please retry.';
   }
   if (normalized.status === 404) {
     return 'Device or media file not found.';
@@ -81,14 +79,6 @@ export function getMediaErrorMessage(error: unknown, fallback: string): string {
     return normalized.message || 'Invalid filter parameters.';
   }
   return normalized.message || fallback;
-}
-
-export function formatFileSize(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes < 0) return '—';
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
 }
 
 export const mediaService = {
@@ -126,7 +116,11 @@ export const mediaService = {
     );
     const data = res.data.data;
     return {
-      items: data.items ?? [],
+      serialNo: data.serialNo,
+      items: (data.items ?? []).map((item) => ({
+        ...item,
+        id: item.id !== undefined ? String(item.id) : undefined,
+      })),
       pagination: data.pagination,
       truncated: Boolean(data.truncated),
     };

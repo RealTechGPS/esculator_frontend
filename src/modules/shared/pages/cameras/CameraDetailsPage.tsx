@@ -10,6 +10,7 @@ import { PageHeader } from '@/modules/shared/components/common/PageHeader';
 import { StatusBadge } from '@/modules/shared/components/common/StatusBadge';
 import { ROUTES } from '@/config/routes';
 import { useAuth } from '@/modules/shared/hooks/useAuth';
+import { useSafeBack } from '@/modules/shared/hooks/useSafeBack';
 import { useDevice } from '@/modules/shared/queries/deviceQueries';
 import { getDeviceErrorMessage } from '@/modules/shared/services/deviceService';
 import { normalizeApiError } from '@/modules/shared/utils/errorHandler';
@@ -22,9 +23,8 @@ export function CameraDetailsPage({ isAdmin: _isAdmin = true }: { isAdmin?: bool
   const location = useLocation();
   const { isSuperAdmin, isAdmin: isOrgAdmin } = useAuth();
   const selectedOrgId = useAppSelector((s) => s.auth.selectedOrgId);
-  const fromReturnedDevices =
-    isSuperAdmin &&
-    (location.state as { from?: string } | null)?.from === 'returned-devices';
+  const fromState = (location.state as { from?: string } | null)?.from;
+  const fromReturnedDevices = isSuperAdmin && fromState === 'returned-devices';
 
   const dashboardRoute = isSuperAdmin
     ? ROUTES.SUPER_ADMIN.DASHBOARD
@@ -36,13 +36,22 @@ export function CameraDetailsPage({ isAdmin: _isAdmin = true }: { isAdmin?: bool
     : isOrgAdmin
     ? ROUTES.ADMIN.ALERTS
     : ROUTES.USER.ALERTS;
-  const camerasRoute = isSuperAdmin
-    ? fromReturnedDevices
-      ? ROUTES.SUPER_ADMIN.RETURNED_DEVICES
-      : ROUTES.SUPER_ADMIN.CAMERAS
+  const listCamerasRoute = isSuperAdmin
+    ? ROUTES.SUPER_ADMIN.CAMERAS
     : isOrgAdmin
     ? ROUTES.ADMIN.CAMERAS
     : ROUTES.USER.CAMERAS;
+  const camerasRoute = fromReturnedDevices
+    ? ROUTES.SUPER_ADMIN.RETURNED_DEVICES
+    : listCamerasRoute;
+
+  const { canGoBack, previousPathname, goBack } = useSafeBack(camerasRoute);
+  const cameFromDevices = fromState === 'devices' || previousPathname === listCamerasRoute;
+  const backLabel = fromReturnedDevices
+    ? 'Back to Returned Devices'
+    : !canGoBack || cameFromDevices
+    ? 'Back to Devices'
+    : 'Back';
 
   const {
     data: device,
@@ -63,9 +72,9 @@ export function CameraDetailsPage({ isAdmin: _isAdmin = true }: { isAdmin?: bool
             message="This device does not exist or is not assigned to your account."
           />
           <div className="flex justify-center">
-            <Button variant="outline" onClick={() => navigate(camerasRoute)}>
+            <Button variant="outline" onClick={goBack}>
               <ArrowLeft className="h-4 w-4" />
-              Back to Devices
+              {backLabel}
             </Button>
           </div>
         </div>
@@ -90,9 +99,9 @@ export function CameraDetailsPage({ isAdmin: _isAdmin = true }: { isAdmin?: bool
           message="This device is not assigned to your selected organization."
         />
         <div className="flex justify-center">
-          <Button variant="outline" onClick={() => navigate(camerasRoute)}>
+          <Button variant="outline" onClick={goBack}>
             <ArrowLeft className="h-4 w-4" />
-            Back to Devices
+            {backLabel}
           </Button>
         </div>
       </div>
@@ -135,9 +144,9 @@ export function CameraDetailsPage({ isAdmin: _isAdmin = true }: { isAdmin?: bool
                 View media
               </Button>
             )}
-            <Button variant="outline" onClick={() => navigate(camerasRoute)}>
+            <Button variant="outline" onClick={goBack}>
               <ArrowLeft className="h-4 w-4" />
-              {fromReturnedDevices ? 'Back to Returned Devices' : 'Back to Devices'}
+              {backLabel}
             </Button>
           </div>
         }

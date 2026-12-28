@@ -17,12 +17,10 @@ import { useMediaDevices, useMediaFiles } from '@/modules/shared/queries/mediaQu
 import { useAllOrganizations } from '@/modules/super-admin/queries/organizationQueries';
 import { useAppSelector } from '@/redux/hooks';
 import {
-  formatFileSize,
+  buildDirectMediaUrl,
   getMediaErrorMessage,
-  getMediaFileUrl,
 } from '@/modules/shared/services/mediaService';
 import type { MediaFile, MediaKind } from '@/modules/shared/types/media';
-import { normalizeApiError } from '@/modules/shared/utils/errorHandler';
 
 const PAGE_SIZE_OPTIONS = [
   { label: '12 / page', value: '12' },
@@ -44,15 +42,16 @@ function toLocalEndIso(dateStr: string): string | undefined {
 }
 
 function ImageTile({
-  deviceId,
+  serialNo,
   file,
   onOpen,
 }: {
-  deviceId: string;
+  serialNo: string;
   file: MediaFile;
   onOpen: () => void;
 }) {
   const [failed, setFailed] = useState(false);
+  const imageUrl = buildDirectMediaUrl(file.serialNo || serialNo, 'image', file.name);
 
   return (
     <button
@@ -61,13 +60,13 @@ function ImageTile({
       className="group overflow-hidden rounded-[12px] border border-[#E2E8F0] bg-white text-left transition hover:border-slate-300 hover:shadow-sm cursor-pointer"
     >
       <div className="relative flex aspect-video w-full items-center justify-center bg-slate-100">
-        {failed ? (
+        {failed || !imageUrl ? (
           <span className="px-3 text-center text-xs font-medium text-slate-500">
             Media is not available right now
           </span>
         ) : (
           <img
-            src={getMediaFileUrl(deviceId, 'image', file.name, false)}
+            src={imageUrl}
             alt={file.name}
             loading="lazy"
             decoding="async"
@@ -81,7 +80,7 @@ function ImageTile({
           {file.name}
         </p>
         <p className="text-[11px] text-slate-500">
-          {format(new Date(file.modifiedAt), 'dd MMM yyyy, HH:mm')} · {formatFileSize(file.size)}
+          {format(new Date(file.modifiedAt), 'dd MMM yyyy, HH:mm')}
         </p>
       </div>
     </button>
@@ -89,11 +88,11 @@ function ImageTile({
 }
 
 function VideoTile({
-  deviceId,
+  serialNo,
   file,
   onOpen,
 }: {
-  deviceId: string;
+  serialNo: string;
   file: MediaFile;
   onOpen: () => void;
 }) {
@@ -102,7 +101,12 @@ function VideoTile({
   const [videoFailed, setVideoFailed] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
 
-  const hasPoster = Boolean(file.posterName) && !posterFailed;
+  const resolvedSerial = file.serialNo || serialNo;
+  const posterUrl = file.posterName
+    ? buildDirectMediaUrl(resolvedSerial, 'image', file.posterName)
+    : '';
+  const videoUrl = buildDirectMediaUrl(resolvedSerial, 'video', file.name);
+  const hasPoster = Boolean(posterUrl) && !posterFailed;
 
   useEffect(() => {
     if (hasPoster || isVisible) return;
@@ -133,18 +137,18 @@ function VideoTile({
         ref={containerRef}
         className="relative flex aspect-video w-full items-center justify-center overflow-hidden bg-slate-900 text-white"
       >
-        {hasPoster && file.posterName ? (
+        {hasPoster && posterUrl ? (
           <img
-            src={getMediaFileUrl(deviceId, 'image', file.posterName, false)}
+            src={posterUrl}
             alt={file.name}
             loading="lazy"
             decoding="async"
             className="h-full w-full object-cover transition group-hover:scale-[1.02]"
             onError={() => setPosterFailed(true)}
           />
-        ) : isVisible && !videoFailed ? (
+        ) : isVisible && videoUrl && !videoFailed ? (
           <video
-            src={getMediaFileUrl(deviceId, 'video', file.name, false)}
+            src={videoUrl}
             muted
             playsInline
             preload="metadata"
@@ -170,7 +174,7 @@ function VideoTile({
           {file.name}
         </p>
         <p className="text-[11px] text-slate-500">
-          {format(new Date(file.modifiedAt), 'dd MMM yyyy, HH:mm')} · {formatFileSize(file.size)}
+          {format(new Date(file.modifiedAt), 'dd MMM yyyy, HH:mm')}
         </p>
       </div>
     </button>
@@ -181,7 +185,6 @@ export function MediaGalleryPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { isSuperAdmin, isAdmin: isOrgAdmin } = useAuth();
   const selectedReduxOrgId = useAppSelector((s) => s.auth.selectedOrgId) ?? '';
-  const canDownload = isSuperAdmin || isOrgAdmin;
   const showOrgFilter = isSuperAdmin || isOrgAdmin;
 
   const [deviceSearch, setDeviceSearch] = useState('');
@@ -274,9 +277,10 @@ export function MediaGalleryPage() {
   );
 
   const files = filesData?.items ?? [];
+  const activeSerialNo =
+    filesData?.serialNo || devices.find((d) => d.id === deviceId)?.serialNo || '';
   const pagination = filesData?.pagination;
   const truncated = Boolean(filesData?.truncated);
-  const filesStatus = filesError ? normalizeApiError(filesErrorObj).status : null;
 
   return (
     <div className="space-y-5">
@@ -440,7 +444,7 @@ export function MediaGalleryPage() {
       ) : filesError ? (
         <ErrorState
           message={getMediaErrorMessage(filesErrorObj, 'Unable to retrieve media from server.')}
-          onRetry={filesStatus === 503 ? undefined : () => void refetchFiles()}
+          onRetry={() => void refetchFiles()}
         />
       ) : files.length === 0 ? (
         <EmptyState title="No files found" />
@@ -456,15 +460,15 @@ export function MediaGalleryPage() {
             {files.map((file) =>
               file.kind === 'image' ? (
                 <ImageTile
-                  key={`${deviceId}:${file.name}`}
-                  deviceId={deviceId}
+                  key={`${deviceId}:${file.id ?? file.name}:${file.modifiedAt}`}
+                  serialNo={activeSerialNo}
                   file={file}
                   onOpen={() => setSelectedFile(file)}
                 />
               ) : (
                 <VideoTile
-                  key={`${deviceId}:${file.name}`}
-                  deviceId={deviceId}
+                  key={`${deviceId}:${file.id ?? file.name}:${file.modifiedAt}`}
+                  serialNo={activeSerialNo}
                   file={file}
                   onOpen={() => setSelectedFile(file)}
                 />
@@ -485,9 +489,8 @@ export function MediaGalleryPage() {
       )}
 
       <MediaViewerDialog
-        deviceId={deviceId}
+        serialNo={activeSerialNo}
         file={selectedFile}
-        canDownload={canDownload}
         onClose={() => setSelectedFile(null)}
       />
     </div>

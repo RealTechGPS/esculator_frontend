@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { format } from 'date-fns';
-import { ChevronDown, ChevronRight, Copy, Download, ImageIcon, VideoIcon } from 'lucide-react';
+import { ChevronDown, ChevronRight, Copy, ImageIcon, VideoIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/modules/shared/components/ui/button';
 import {
@@ -17,13 +17,13 @@ import {
 } from '@/modules/shared/components/alerts/AlertBadges';
 import { ALERT_TYPE_LABELS } from '@/modules/shared/constants/alerts';
 import { useAlert } from '@/modules/shared/queries/alertQueries';
-import { getAlertErrorMessage, getAlertMediaUrl } from '@/modules/shared/services/alertService';
+import { getAlertErrorMessage } from '@/modules/shared/services/alertService';
+import { buildDirectMediaUrl } from '@/modules/shared/services/mediaService';
 import { normalizeApiError } from '@/modules/shared/utils/errorHandler';
 
 interface AlertDetailDialogProps {
   alertId: string;
   isSuperAdmin: boolean;
-  canDownload?: boolean;
   onClose: () => void;
 }
 
@@ -38,7 +38,6 @@ function MediaUnavailableBox() {
 export function AlertDetailDialog({
   alertId,
   isSuperAdmin,
-  canDownload = false,
   onClose,
 }: AlertDetailDialogProps) {
   const open = Boolean(alertId);
@@ -49,8 +48,10 @@ export function AlertDetailDialog({
   const [payloadExpanded, setPayloadExpanded] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
-  const imageFailed = imgErrorId === alertId;
-  const videoFailed = vidErrorId === alertId;
+  const imageUrl = buildDirectMediaUrl(alert?.device?.serialNo, 'image', alert?.imageName);
+  const videoUrl = buildDirectMediaUrl(alert?.device?.serialNo, 'video', alert?.videoName);
+  const imageFailed = imgErrorId === alertId || !imageUrl;
+  const videoFailed = vidErrorId === alertId || !videoUrl;
 
   useEffect(() => {
     if (!open || !alert?.hasVideo || videoFailed) return;
@@ -177,20 +178,12 @@ export function AlertDetailDialog({
                         <ImageIcon className="h-4 w-4 text-slate-400" />
                         Image
                       </p>
-                      {canDownload && !imageFailed && (
-                        <Button asChild type="button" variant="default" size="sm">
-                          <a href={getAlertMediaUrl(alert.id, 'image', true)} download>
-                            <Download className="h-4 w-4" />
-                            Download
-                          </a>
-                        </Button>
-                      )}
                     </div>
                     {imageFailed ? (
                       <MediaUnavailableBox />
                     ) : (
                       <img
-                        src={getAlertMediaUrl(alert.id, 'image')}
+                        src={imageUrl}
                         alt={alert.title || 'Alert snapshot'}
                         className="w-full max-h-[420px] rounded-[10px] border border-[#E2E8F0] bg-slate-900 object-contain"
                         onError={() => setImgErrorId(alertId)}
@@ -206,14 +199,6 @@ export function AlertDetailDialog({
                         <VideoIcon className="h-4 w-4 text-slate-400" />
                         Video
                       </p>
-                      {canDownload && !videoFailed && (
-                        <Button asChild type="button" variant="default" size="sm">
-                          <a href={getAlertMediaUrl(alert.id, 'video', true)} download>
-                            <Download className="h-4 w-4" />
-                            Download
-                          </a>
-                        </Button>
-                      )}
                     </div>
                     {videoFailed ? (
                       <MediaUnavailableBox />
@@ -224,7 +209,7 @@ export function AlertDetailDialog({
                         autoPlay
                         playsInline
                         preload="auto"
-                        src={getAlertMediaUrl(alert.id, 'video')}
+                        src={videoUrl}
                         className="w-full max-h-[420px] rounded-[10px] border border-[#E2E8F0] bg-black"
                         onError={() => setVidErrorId(alertId)}
                       />

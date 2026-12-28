@@ -428,7 +428,7 @@ export function DeviceManagementView({
                   variant="ghost"
                   size="icon"
                   title="View details"
-                  onClick={() => navigate(detailsRoute(d.id))}
+                  onClick={() => navigate(detailsRoute(d.id), { state: { from: 'devices' } })}
                 >
                   <Eye className="h-4 w-4" />
                 </Button>
@@ -609,7 +609,7 @@ export function DeviceManagementView({
         total={data?.total ?? 0}
         totalPages={data?.totalPages ?? 1}
         onPageChange={setPage}
-        onRowClick={(d) => navigate(detailsRoute(d.id))}
+        onRowClick={(d) => navigate(detailsRoute(d.id), { state: { from: 'devices' } })}
         emptyTitle={debouncedSearch ? 'No devices match your search' : 'No devices found'}
       />
 
