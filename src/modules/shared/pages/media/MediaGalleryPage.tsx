@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { format } from 'date-fns';
-import { Calendar, Play, RefreshCw, X } from 'lucide-react';
+import { Play, RefreshCw, X } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { Button } from '@/modules/shared/components/ui/button';
+import { DatePicker } from '@/modules/shared/components/ui/date-picker';
 import { Select } from '@/modules/shared/components/ui/select';
 import { Tabs, TabsList, TabsTrigger } from '@/modules/shared/components/ui/tabs';
 import { EmptyState } from '@/modules/shared/components/common/EmptyState';
@@ -327,6 +328,12 @@ export function MediaGalleryPage() {
             showOrgFilter ? 'lg:grid-cols-4' : 'lg:grid-cols-3'
           }`}
         >
+          <SearchInput
+            value={deviceSearch}
+            onChange={setDeviceSearch}
+            placeholder="Search device..."
+            className="w-full"
+          />
           {showOrgFilter && (
             <Select
               aria-label="Filter by organization"
@@ -339,12 +346,6 @@ export function MediaGalleryPage() {
               }}
             />
           )}
-          <SearchInput
-            value={deviceSearch}
-            onChange={setDeviceSearch}
-            placeholder="Search device..."
-            className="w-full"
-          />
           <div className={showOrgFilter ? 'sm:col-span-2 lg:col-span-2' : 'sm:col-span-1 lg:col-span-2'}>
             <Select
               aria-label="Select device"
@@ -363,53 +364,24 @@ export function MediaGalleryPage() {
         {/* Row 2: Date range & page size */}
         <div className="flex flex-col gap-3 border-t border-[#F1F5F9] pt-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:flex lg:items-center">
-            <label className="group flex h-11 min-w-0 items-center gap-2 rounded-[8px] border border-[#CBD5E1] bg-white px-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors hover:border-slate-400 focus-within:border-[#123B32] focus-within:ring-2 focus-within:ring-[#123B32]/20 lg:w-52">
-              <Calendar className="h-4 w-4 shrink-0 text-slate-400 transition-colors group-focus-within:text-[#123B32]" />
-              <span className="shrink-0 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                From
-              </span>
-              <input
-                type="date"
-                value={fromDate}
-                onChange={(e) => updateParams({ from: e.target.value || null }, true)}
-                aria-label="From date"
-                className="min-w-0 flex-1 bg-transparent text-[14px] font-medium text-slate-900 outline-none [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-60 hover:[&::-webkit-calendar-picker-indicator]:opacity-100"
-              />
-              {fromDate && (
-                <button
-                  type="button"
-                  onClick={() => updateParams({ from: null }, true)}
-                  aria-label="Clear from date"
-                  className="shrink-0 rounded p-0.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </label>
-
-            <label className="group flex h-11 min-w-0 items-center gap-2 rounded-[8px] border border-[#CBD5E1] bg-white px-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors hover:border-slate-400 focus-within:border-[#123B32] focus-within:ring-2 focus-within:ring-[#123B32]/20 lg:w-52">
-              <Calendar className="h-4 w-4 shrink-0 text-slate-400 transition-colors group-focus-within:text-[#123B32]" />
-              <span className="shrink-0 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                To
-              </span>
-              <input
-                type="date"
-                value={toDate}
-                onChange={(e) => updateParams({ to: e.target.value || null }, true)}
-                aria-label="To date"
-                className="min-w-0 flex-1 bg-transparent text-[14px] font-medium text-slate-900 outline-none [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-60 hover:[&::-webkit-calendar-picker-indicator]:opacity-100"
-              />
-              {toDate && (
-                <button
-                  type="button"
-                  onClick={() => updateParams({ to: null }, true)}
-                  aria-label="Clear to date"
-                  className="shrink-0 rounded p-0.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </label>
+            <DatePicker
+              label="From"
+              placeholder="Any date"
+              ariaLabel="From date"
+              value={fromDate}
+              onChange={(v) => updateParams({ from: v || null }, true)}
+              clearable
+              className="lg:w-52"
+            />
+            <DatePicker
+              label="To"
+              placeholder="Any date"
+              ariaLabel="To date"
+              value={toDate}
+              onChange={(v) => updateParams({ to: v || null }, true)}
+              clearable
+              className="lg:w-52"
+            />
           </div>
 
           <div className="flex items-center gap-2 sm:justify-end">

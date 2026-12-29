@@ -3,16 +3,18 @@ import { Edit, Eye, GitBranch, Mic, MicOff, RefreshCw } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/modules/shared/components/ui/button';
 import { DataTable, type ColumnDef } from '@/modules/shared/components/common/DataTable';
+import { ExportMenu } from '@/modules/shared/components/common/ExportMenu';
 import { PageHeader } from '@/modules/shared/components/common/PageHeader';
 import { SearchInput } from '@/modules/shared/components/common/SearchInput';
 import { SuccessDialog } from '@/modules/shared/components/common/SuccessDialog';
 import { ROUTES } from '@/config/routes';
 import { useDebounce } from '@/modules/shared/hooks/useDebounce';
 import { useDevices } from '@/modules/shared/queries/deviceQueries';
-import { getDeviceErrorMessage } from '@/modules/shared/services/deviceService';
+import { deviceService, getDeviceErrorMessage } from '@/modules/shared/services/deviceService';
 import { useAllOrganizations } from '@/modules/super-admin/queries/organizationQueries';
 import type { Device } from '@/modules/shared/types';
 import { formatDateTime, formatRelativeTime } from '@/modules/shared/utils/formatters';
+import { fetchAllPaginatedRows } from '@/modules/shared/utils/tableExport';
 import { DeviceActionModals } from './DeviceActionModals';
 import { DEVICE_STATUS_BADGE_CLASSES, DEVICE_STATUS_LABELS } from './deviceConstants';
 
@@ -186,6 +188,38 @@ export function ReturnedDevicesPage() {
         data={data?.items ?? []}
         columns={columns}
         keyExtractor={(d) => d.id}
+        exportAction={
+          <ExportMenu<Device>
+            fileBase="returned-devices"
+            title="Returned Devices"
+            sheetName="Returned Devices"
+            disabled={isLoading || isError || (data?.total ?? 0) === 0}
+            columns={[
+              { header: 'Serial No', accessor: (d) => d.serialNo },
+              { header: 'Name', accessor: (d) => d.name ?? '' },
+              { header: 'Status', accessor: (d) => DEVICE_STATUS_LABELS[d.status] ?? d.status },
+              { header: 'Previous Organization', accessor: (d) => d.lastAssignment?.org.name ?? '' },
+              { header: 'Previous Location', accessor: (d) => d.lastAssignment?.place.name ?? '' },
+              { header: 'Return Reason', accessor: (d) => d.lastAssignment?.returnReason ?? '' },
+              {
+                header: 'Returned At',
+                accessor: (d) =>
+                  d.lastAssignment?.returnedAt ? formatDateTime(d.lastAssignment.returnedAt) : '',
+              },
+              { header: 'Mic', accessor: (d) => d.hasMic },
+            ]}
+            getRows={() =>
+              fetchAllPaginatedRows((exportPage, exportLimit) =>
+                deviceService.getDevices({
+                  page: exportPage,
+                  limit: exportLimit,
+                  search: debouncedSearch,
+                  status: 'RETURNED',
+                })
+              )
+            }
+          />
+        }
         isLoading={isLoading}
         isError={isError}
         errorMessage={getDeviceErrorMessage(error, 'Unable to load returned devices.')}

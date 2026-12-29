@@ -3,8 +3,9 @@ import { format } from 'date-fns';
 import { ImageIcon, RotateCcw, VideoIcon } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { Button } from '@/modules/shared/components/ui/button';
-import { Input } from '@/modules/shared/components/ui/input';
+import { DatePicker } from '@/modules/shared/components/ui/date-picker';
 import { DataTable, type ColumnDef } from '@/modules/shared/components/common/DataTable';
+import { ExportMenu } from '@/modules/shared/components/common/ExportMenu';
 import { FilterDropdown } from '@/modules/shared/components/common/FilterDropdown';
 import { PageHeader } from '@/modules/shared/components/common/PageHeader';
 import {
@@ -24,7 +25,11 @@ import {
 import { useAlerts } from '@/modules/shared/queries/alertQueries';
 import { useDevices } from '@/modules/shared/queries/deviceQueries';
 import { useAllPlaces } from '@/modules/shared/queries/placeQueries';
-import { getAlertErrorMessage } from '@/modules/shared/services/alertService';
+import { alertService, getAlertErrorMessage } from '@/modules/shared/services/alertService';
+import {
+  fetchAllPaginatedRows,
+  type ExportColumn,
+} from '@/modules/shared/utils/tableExport';
 import { useAllOrganizations } from '@/modules/super-admin/queries/organizationQueries';
 import type { Alert, AlertSeverity, AlertType } from '@/modules/shared/types';
 import { ROUTES } from '@/config/routes';
@@ -321,17 +326,21 @@ export function AlertsPage({ panelMode = 'user', title = 'Alerts', fixedOrgId }:
               value: d.id,
             }))}
           />
-          <Input
-            type="date"
-            aria-label="From date"
+          <DatePicker
+            label="From"
+            placeholder="Any date"
+            ariaLabel="From date"
             value={fromDate}
-            onChange={(e) => updateParams({ from: e.target.value || null })}
+            onChange={(v) => updateParams({ from: v || null })}
+            clearable
           />
-          <Input
-            type="date"
-            aria-label="To date"
+          <DatePicker
+            label="To"
+            placeholder="Any date"
+            ariaLabel="To date"
             value={toDate}
-            onChange={(e) => updateParams({ to: e.target.value || null })}
+            onChange={(v) => updateParams({ to: v || null })}
+            clearable
           />
         </div>
 
@@ -374,6 +383,65 @@ export function AlertsPage({ panelMode = 'user', title = 'Alerts', fixedOrgId }:
         columns={columns}
         keyExtractor={(a) => a.id}
         isLoading={isLoading && !invalidDateRange}
+        exportAction={
+          <ExportMenu<Alert>
+            fileBase="alerts"
+            title="Alerts Report"
+            subtitle={
+              fromDate || toDate
+                ? `Date range: ${fromDate || 'Any'} to ${toDate || 'Any'}`
+                : undefined
+            }
+            sheetName="Alerts"
+            disabled={isLoading || isError || invalidDateRange || (data?.total ?? 0) === 0}
+            columns={
+              [
+                {
+                  header: 'Occurred',
+                  accessor: (a) => format(new Date(a.occurredAt), 'dd MMM yyyy, HH:mm:ss'),
+                },
+                {
+                  header: 'Severity',
+                  accessor: (a) => ALERT_SEVERITY_LABELS[a.severity] ?? a.severity,
+                },
+                {
+                  header: 'Type',
+                  accessor: (a) => ALERT_TYPE_LABELS[a.type] ?? a.type,
+                },
+                {
+                  header: 'Title',
+                  accessor: (a) => a.title || ALERT_TYPE_LABELS[a.type] || '',
+                },
+                { header: 'Description', accessor: (a) => a.description ?? '' },
+                { header: 'Location', accessor: (a) => a.place?.name ?? '' },
+                { header: 'Device Serial', accessor: (a) => a.device?.serialNo ?? '' },
+                { header: 'Device Name', accessor: (a) => a.device?.name ?? '' },
+                ...(canFilterOrgAndPlace
+                  ? [{ header: 'Organization', accessor: (a: Alert) => a.org?.name ?? '' }]
+                  : []),
+                { header: 'Has Image', accessor: (a) => a.hasImage },
+                { header: 'Has Video', accessor: (a) => a.hasVideo },
+              ] satisfies ExportColumn<Alert>[]
+            }
+            getRows={() =>
+              fetchAllPaginatedRows((exportPage, exportLimit) =>
+                alertService.listAlerts({
+                  page: exportPage,
+                  limit: exportLimit,
+                  ...(canFilterOrgAndPlace && orgId !== 'ALL' ? { orgId } : {}),
+                  ...(canFilterOrgAndPlace && effectivePlaceId !== 'ALL'
+                    ? { placeId: effectivePlaceId }
+                    : {}),
+                  ...(effectiveDeviceId !== 'ALL' ? { deviceId: effectiveDeviceId } : {}),
+                  ...(severity !== 'ALL' ? { severity } : {}),
+                  ...(type !== 'ALL' ? { type } : {}),
+                  ...(fromIso ? { from: fromIso } : {}),
+                  ...(toIso ? { to: toIso } : {}),
+                })
+              )
+            }
+          />
+        }
         isError={isError && !invalidDateRange}
         errorMessage={getAlertErrorMessage(error, 'Unable to load alerts.')}
         onRetry={() => void refetch()}

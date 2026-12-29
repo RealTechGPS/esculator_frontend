@@ -41,7 +41,7 @@ function AppBootstrapper() {
       () => {
         const wasAuthenticated = store.getState().auth.isAuthenticated;
         if (wasAuthenticated && window.location.pathname !== ROUTES.LOGIN) {
-          navigateRef.current(ROUTES.LOGIN);
+          navigateRef.current(ROUTES.LOGIN, { replace: true });
           lockHistoryFloorAtCurrent();
         }
         queryClient.clear();

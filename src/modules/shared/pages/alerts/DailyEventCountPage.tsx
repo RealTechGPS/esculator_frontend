@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { format, subDays } from 'date-fns';
-import { Activity, AlertTriangle, Calendar, Cpu, Download, RotateCcw } from 'lucide-react';
+import { Activity, AlertTriangle, Cpu, RotateCcw } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { toast } from 'sonner';
 import { Button } from '@/modules/shared/components/ui/button';
+import { DatePicker } from '@/modules/shared/components/ui/date-picker';
 import { AlertLocationCell } from '@/modules/shared/components/alerts/AlertBadges';
 import { DataTable, type ColumnDef } from '@/modules/shared/components/common/DataTable';
+import { ExportMenu } from '@/modules/shared/components/common/ExportMenu';
 import { FilterDropdown } from '@/modules/shared/components/common/FilterDropdown';
 import { PageHeader } from '@/modules/shared/components/common/PageHeader';
 import { StatCard } from '@/modules/shared/components/common/StatCard';
@@ -14,6 +15,10 @@ import { useDailyEventCounts } from '@/modules/shared/queries/alertQueries';
 import { useDevices } from '@/modules/shared/queries/deviceQueries';
 import { useAllPlaces } from '@/modules/shared/queries/placeQueries';
 import { alertService, getAlertErrorMessage } from '@/modules/shared/services/alertService';
+import {
+  fetchAllPaginatedRows,
+  type ExportColumn,
+} from '@/modules/shared/utils/tableExport';
 import { useAllOrganizations } from '@/modules/super-admin/queries/organizationQueries';
 import type { AlertsPanelMode } from '@/modules/shared/pages/alerts/AlertsPage';
 import type {
@@ -28,11 +33,6 @@ const VALID_LIMITS = new Set([10, 20, 50]);
 const VALID_MODES = new Set<DateMode>(['all', 'today', 'yesterday', 'date', 'range']);
 const VALID_SORT_FIELDS = new Set<DailyCountSortField>(['serialNo', 'events', 'alerts']);
 
-function csvCell(value: string | number | null | undefined): string {
-  const raw = String(value ?? '');
-  return `"${(/^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw).replace(/"/g, '""')}"`;
-}
-
 export function DailyEventCountPage({
   panelMode = 'user',
   fixedOrgId,
@@ -42,7 +42,6 @@ export function DailyEventCountPage({
 }) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [exporting, setExporting] = useState(false);
 
   const isSuperAdmin = panelMode === 'super-admin';
   const hasFixedOrg = Boolean(fixedOrgId);
@@ -197,50 +196,6 @@ export function DailyEventCountPage({
     updateParams({ sortBy: nextField, sortOrder: nextOrder });
   };
 
-  const handleExportCsv = async () => {
-    if (invalidDateRange) return;
-    setExporting(true);
-    try {
-      const allRows: DailyEventCountItem[] = [];
-      let currentPage = 1;
-      let totalPages = 1;
-      do {
-        const res = await alertService.getDailyEventCounts({
-          ...baseQueryParams,
-          page: currentPage,
-          limit: 100,
-        });
-        allRows.push(...res.items);
-        totalPages = res.pagination.totalPages || 1;
-        currentPage += 1;
-      } while (currentPage <= totalPages && currentPage <= 20);
-
-      const header = canFilterOrgAndPlace
-        ? ['Device ID', 'Device Name', 'Location', 'Organization', 'Events', 'Alerts']
-        : ['Device ID', 'Device Name', 'Location', 'Events', 'Alerts'];
-      const lines = [header.map(csvCell).join(',')];
-      for (const row of allRows) {
-        const cols = canFilterOrgAndPlace
-          ? [row.serialNo, row.deviceName ?? '', row.place?.name ?? '', row.org?.name ?? '', row.eventsCount, row.alertsCount]
-          : [row.serialNo, row.deviceName ?? '', row.place?.name ?? '', row.eventsCount, row.alertsCount];
-        lines.push(cols.map(csvCell).join(','));
-      }
-      const blob = new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = mode === 'all' ? 'daily-event-count-all.csv' : `daily-event-count-${fromDate}-to-${toDate}.csv`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-    } catch {
-      toast.error('Unable to export CSV right now.');
-    } finally {
-      setExporting(false);
-    }
-  };
-
   const columns: ColumnDef<DailyEventCountItem>[] = [
     {
       key: 'serialNo',
@@ -293,12 +248,6 @@ export function DailyEventCountPage({
       <PageHeader
         title="Daily Event Count"
         breadcrumbs={[{ label: 'Dashboard', to: dashboardRoute }, { label: 'Daily Event Count' }]}
-        actions={
-          <Button type="button" variant="outline" size="sm" disabled={exporting || invalidDateRange || summary.totalDevices === 0} onClick={() => void handleExportCsv()}>
-            <Download className="h-4 w-4" />
-            {exporting ? 'Exporting...' : 'Export CSV'}
-          </Button>
-        }
       />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -341,41 +290,29 @@ export function DailyEventCountPage({
 
           <div className="flex flex-wrap items-center gap-2">
             {mode === 'date' && (
-              <label className="flex h-10 items-center gap-2 rounded-[8px] border border-[#CBD5E1] bg-white px-3 focus-within:border-[#123B32] focus-within:ring-2 focus-within:ring-[#123B32]/20">
-                <Calendar className="h-4 w-4 text-slate-400" />
-                <input
-                  type="date"
-                  aria-label="Select date"
-                  value={selectedDate}
-                  onChange={(e) => updateParams({ date: e.target.value || todayStr })}
-                  className="bg-transparent text-sm font-medium text-slate-900 outline-none"
-                />
-              </label>
+              <DatePicker
+                ariaLabel="Select date"
+                value={selectedDate}
+                onChange={(v) => updateParams({ date: v || todayStr })}
+                className="w-44"
+              />
             )}
             {mode === 'range' && (
               <>
-                <label className="flex h-10 items-center gap-2 rounded-[8px] border border-[#CBD5E1] bg-white px-3 focus-within:border-[#123B32] focus-within:ring-2 focus-within:ring-[#123B32]/20">
-                  <Calendar className="h-4 w-4 text-slate-400" />
-                  <span className="text-[11px] font-medium uppercase text-slate-500">From</span>
-                  <input
-                    type="date"
-                    aria-label="From date"
-                    value={fromParam}
-                    onChange={(e) => updateParams({ from: e.target.value || todayStr })}
-                    className="bg-transparent text-sm font-medium text-slate-900 outline-none"
-                  />
-                </label>
-                <label className="flex h-10 items-center gap-2 rounded-[8px] border border-[#CBD5E1] bg-white px-3 focus-within:border-[#123B32] focus-within:ring-2 focus-within:ring-[#123B32]/20">
-                  <Calendar className="h-4 w-4 text-slate-400" />
-                  <span className="text-[11px] font-medium uppercase text-slate-500">To</span>
-                  <input
-                    type="date"
-                    aria-label="To date"
-                    value={toParam}
-                    onChange={(e) => updateParams({ to: e.target.value || todayStr })}
-                    className="bg-transparent text-sm font-medium text-slate-900 outline-none"
-                  />
-                </label>
+                <DatePicker
+                  label="From"
+                  ariaLabel="From date"
+                  value={fromParam}
+                  onChange={(v) => updateParams({ from: v || todayStr })}
+                  className="w-48"
+                />
+                <DatePicker
+                  label="To"
+                  ariaLabel="To date"
+                  value={toParam}
+                  onChange={(v) => updateParams({ to: v || todayStr })}
+                  className="w-48"
+                />
               </>
             )}
           </div>
@@ -440,6 +377,39 @@ export function DailyEventCountPage({
         columns={columns}
         keyExtractor={(r) => r.deviceId}
         isLoading={isLoading && !invalidDateRange}
+        exportAction={
+          <ExportMenu<DailyEventCountItem>
+            fileBase={
+              mode === 'all' ? 'daily-event-count-all' : `daily-event-count-${fromDate}-to-${toDate}`
+            }
+            title="Daily Event Count"
+            subtitle={mode === 'all' ? 'All dates' : `Date range: ${fromDate} to ${toDate}`}
+            sheetName="Daily Event Count"
+            disabled={isLoading || isError || invalidDateRange || summary.totalDevices === 0}
+            columns={
+              [
+                { header: 'Device ID', accessor: (r) => r.serialNo },
+                { header: 'Device Name', accessor: (r) => r.deviceName ?? '' },
+                { header: 'Location', accessor: (r) => r.place?.name ?? '' },
+                ...(canFilterOrgAndPlace
+                  ? [{ header: 'Organization', accessor: (r: DailyEventCountItem) => r.org?.name ?? '' }]
+                  : []),
+                { header: 'Events', accessor: (r) => r.eventsCount, isNumber: true },
+                { header: 'Alerts', accessor: (r) => r.alertsCount, isNumber: true },
+              ] satisfies ExportColumn<DailyEventCountItem>[]
+            }
+            getRows={() =>
+              fetchAllPaginatedRows(async (exportPage, exportLimit) => {
+                const res = await alertService.getDailyEventCounts({
+                  ...baseQueryParams,
+                  page: exportPage,
+                  limit: exportLimit,
+                });
+                return { items: res.items, totalPages: res.pagination.totalPages || 1 };
+              })
+            }
+          />
+        }
         isError={isError && !invalidDateRange}
         errorMessage={getAlertErrorMessage(error, 'Unable to load daily event counts.')}
         onRetry={() => void refetch()}

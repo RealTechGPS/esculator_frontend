@@ -29,6 +29,7 @@ import { Label } from '@/modules/shared/components/ui/label';
 import { Switch } from '@/modules/shared/components/ui/switch';
 import { ConfirmDialog } from '@/modules/shared/components/common/ConfirmDialog';
 import { DataTable, type ColumnDef } from '@/modules/shared/components/common/DataTable';
+import { ExportMenu } from '@/modules/shared/components/common/ExportMenu';
 import { ErrorState } from '@/modules/shared/components/common/ErrorState';
 import { FilterDropdown } from '@/modules/shared/components/common/FilterDropdown';
 import { LoadingSkeleton } from '@/modules/shared/components/common/LoadingSkeleton';
@@ -49,12 +50,14 @@ import {
 } from '@/modules/super-admin/queries/adminQueries';
 import { useAllOrganizations } from '@/modules/super-admin/queries/organizationQueries';
 import {
+  adminService,
   getAdminErrorMessage,
   type UpdateAdminPayload,
 } from '@/modules/super-admin/services/adminService';
 import type { AdminAccount } from '@/modules/shared/types';
 import { normalizeApiError } from '@/modules/shared/utils/errorHandler';
 import { formatDate, formatDateTime } from '@/modules/shared/utils/formatters';
+import { fetchAllPaginatedRows } from '@/modules/shared/utils/tableExport';
 import { useAppSelector } from '@/redux/hooks';
 
 const USERNAME_REGEX = /^[a-z0-9._-]+$/;
@@ -865,6 +868,45 @@ export function AdminsTab() {
         data={data?.items ?? []}
         columns={columns}
         keyExtractor={(a) => a.id}
+        exportAction={
+          <ExportMenu<AdminAccount>
+            fileBase="admins"
+            title="Admins"
+            sheetName="Admins"
+            disabled={isLoading || isError || (data?.total ?? 0) === 0}
+            columns={[
+              { header: 'Name', accessor: (a) => a.name },
+              { header: 'Username', accessor: (a) => a.username },
+              {
+                header: 'Organizations',
+                accessor: (a) => a.organizations.map((o) => o.name).join(', '),
+              },
+              { header: 'Status', accessor: (a) => a.status },
+              { header: 'Emails', accessor: (a) => a.emails.join(', ') },
+              { header: 'Mobile', accessor: (a) => a.mobile ?? '' },
+              { header: 'Email Alerts', accessor: (a) => a.emailNotificationEnabled },
+              { header: 'SMS Alerts', accessor: (a) => a.smsNotificationEnabled },
+              {
+                header: 'Last Login',
+                accessor: (a) => (a.lastLoginAt ? formatDateTime(a.lastLoginAt) : ''),
+              },
+              {
+                header: 'Created',
+                accessor: (a) => (a.createdAt ? formatDate(a.createdAt) : ''),
+              },
+            ]}
+            getRows={() =>
+              fetchAllPaginatedRows((exportPage, exportLimit) =>
+                adminService.getAdmins({
+                  page: exportPage,
+                  limit: exportLimit,
+                  search: debouncedSearch,
+                  status: statusFilter,
+                })
+              )
+            }
+          />
+        }
         isLoading={isLoading}
         isError={isError}
         errorMessage={getAdminErrorMessage(error, 'Unable to load Admin accounts.')}

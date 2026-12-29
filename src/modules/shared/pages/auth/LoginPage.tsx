@@ -5,9 +5,10 @@ import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { z } from 'zod';
-import { ROUTES } from '@/config/routes';
 import { authService } from '@/modules/shared/services/authService';
+import { getHomeRoute } from '@/modules/shared/utils/authRedirect';
 import { getReadableErrorMessage } from '@/modules/shared/utils/errorHandler';
+import { lockHistoryFloorAtCurrent } from '@/modules/shared/utils/historyGuard';
 import { useAppDispatch, useAppSelector } from '@/redux/hooks';
 import { setAuthError, setSession } from '@/redux/slices/authSlice';
 import logo from '../../../../assets/icons/aiescalator_logo.svg';
@@ -48,22 +49,13 @@ export function LoginPage() {
   });
 
   const completeLogin = (session: Awaited<ReturnType<typeof authService.login>>) => {
-    dispatch(setSession(session));
+    const orgs = session.user.orgs ?? [];
+    const nextOrgId = session.user.role === 'Admin' && orgs.length === 1 ? orgs[0].id : null;
+    const target = getHomeRoute(session.user, nextOrgId);
     toast.success(`Welcome back, ${session.user.fullName}`);
-
-    const role = session.user.role;
-    let target: string = ROUTES.USER.DASHBOARD;
-    if (role === 'Super Admin') {
-      target = ROUTES.SUPER_ADMIN.ORGANIZATIONS;
-    } else if (role === 'Admin') {
-      const orgs = session.user.orgs ?? [];
-      target =
-        orgs.length === 1
-          ? ROUTES.ADMIN.DASHBOARD
-          : ROUTES.ADMIN.SELECT_ORGANIZATION;
-    }
-
     navigate(target, { replace: true });
+    lockHistoryFloorAtCurrent();
+    dispatch(setSession(session));
   };
 
   const performLogin = async (values: LoginFormValues) => {

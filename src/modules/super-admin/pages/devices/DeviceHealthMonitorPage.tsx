@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '@/modules/shared/components/ui/button';
 import { AlertLocationCell } from '@/modules/shared/components/alerts/AlertBadges';
 import { DataTable, type ColumnDef } from '@/modules/shared/components/common/DataTable';
+import { ExportMenu } from '@/modules/shared/components/common/ExportMenu';
 import { FilterDropdown } from '@/modules/shared/components/common/FilterDropdown';
 import { PageHeader } from '@/modules/shared/components/common/PageHeader';
 import { SearchInput } from '@/modules/shared/components/common/SearchInput';
@@ -13,10 +14,14 @@ import { ROUTES } from '@/config/routes';
 import { useDebounce } from '@/modules/shared/hooks/useDebounce';
 import { useDevices } from '@/modules/shared/queries/deviceQueries';
 import { useAllPlaces } from '@/modules/shared/queries/placeQueries';
-import { getDeviceErrorMessage } from '@/modules/shared/services/deviceService';
+import { deviceService, getDeviceErrorMessage } from '@/modules/shared/services/deviceService';
 import { useAllOrganizations } from '@/modules/super-admin/queries/organizationQueries';
 import type { Device } from '@/modules/shared/types';
-import { formatRelativeTime } from '@/modules/shared/utils/formatters';
+import { formatDateTime, formatRelativeTime } from '@/modules/shared/utils/formatters';
+import {
+  fetchAllPaginatedRows,
+  type ExportColumn,
+} from '@/modules/shared/utils/tableExport';
 import {
   DEVICE_STATUS_BADGE_CLASSES,
   DEVICE_STATUS_LABELS,
@@ -450,6 +455,91 @@ export function DeviceHealthMonitorPage({
           data={items}
           columns={columns}
           keyExtractor={(d) => d.id}
+          exportAction={
+            <ExportMenu<Device>
+              fileBase="device-health"
+              title="Device Health"
+              sheetName="Device Health"
+              disabled={isLoading || isError || (data?.total ?? 0) === 0}
+              columns={
+                [
+                  { header: 'Serial No', accessor: (d) => d.serialNo },
+                  { header: 'Name', accessor: (d) => d.name ?? '' },
+                  {
+                    header: 'Status',
+                    accessor: (d) => DEVICE_STATUS_LABELS[d.status] ?? d.status,
+                  },
+                  ...(!isUserMode
+                    ? [
+                        {
+                          header: 'Organization',
+                          accessor: (d: Device) => d.currentAssignment?.org.name ?? '',
+                        },
+                      ]
+                    : []),
+                  {
+                    header: 'Location',
+                    accessor: (d) => d.currentAssignment?.place.name ?? '',
+                  },
+                  {
+                    header: 'CPU (%)',
+                    accessor: (d) => {
+                      const v = toNum(d.lastHealth?.cpu_percent);
+                      return v !== null ? Number(v.toFixed(1)) : '';
+                    },
+                    isNumber: true,
+                  },
+                  {
+                    header: 'RAM (%)',
+                    accessor: (d) => {
+                      const v = toNum(d.lastHealth?.ram_percent);
+                      return v !== null ? Number(v.toFixed(1)) : '';
+                    },
+                    isNumber: true,
+                  },
+                  {
+                    header: 'Temp (°C)',
+                    accessor: (d) => {
+                      const v = toNum(d.lastHealth?.cpu_temp_c);
+                      return v !== null ? Number(v.toFixed(1)) : '';
+                    },
+                    isNumber: true,
+                  },
+                  {
+                    header: 'Disk (%)',
+                    accessor: (d) => {
+                      const v = toNum(d.lastHealth?.disk_percent);
+                      return v !== null ? Number(v.toFixed(1)) : '';
+                    },
+                    isNumber: true,
+                  },
+                  {
+                    header: 'Uptime',
+                    accessor: (d) => {
+                      const v = toNum(d.lastHealth?.uptime_seconds);
+                      return v !== null ? formatUptime(v) : '';
+                    },
+                  },
+                  {
+                    header: 'Last Health',
+                    accessor: (d) => (d.lastHealthAt ? formatDateTime(d.lastHealthAt) : ''),
+                  },
+                ] satisfies ExportColumn<Device>[]
+              }
+              getRows={() =>
+                fetchAllPaginatedRows((exportPage, exportLimit) =>
+                  deviceService.getDevices({
+                    page: exportPage,
+                    limit: exportLimit,
+                    status: isAdminMode || isUserMode ? 'ASSIGNED' : 'all',
+                    ...(debouncedSearch ? { search: debouncedSearch } : {}),
+                    ...(effectiveOrgId ? { orgId: effectiveOrgId } : {}),
+                    ...(placeFilter !== 'ALL' ? { placeId: placeFilter } : {}),
+                  })
+                )
+              }
+            />
+          }
           isLoading={isLoading}
           isError={isError}
           errorMessage={getDeviceErrorMessage(error, 'Unable to load device health.')}

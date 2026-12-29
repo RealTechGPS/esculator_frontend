@@ -39,6 +39,7 @@ import {
   DataTable,
   type ColumnDef,
 } from "@/modules/shared/components/common/DataTable";
+import { ExportMenu } from "@/modules/shared/components/common/ExportMenu";
 import { ErrorState } from "@/modules/shared/components/common/ErrorState";
 import { FilterDropdown } from "@/modules/shared/components/common/FilterDropdown";
 import { LoadingSkeleton } from "@/modules/shared/components/common/LoadingSkeleton";
@@ -78,6 +79,10 @@ import type {
 } from "@/modules/shared/types";
 import { normalizeApiError } from "@/modules/shared/utils/errorHandler";
 import { formatDate, formatDateTime } from "@/modules/shared/utils/formatters";
+import {
+  fetchAllPaginatedRows,
+  type ExportColumn,
+} from "@/modules/shared/utils/tableExport";
 
 const USERNAME_REGEX = /^[a-z0-9._-]+$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -1197,6 +1202,65 @@ export function UsersPage({
         data={data?.items ?? []}
         columns={columns}
         keyExtractor={(u) => u.id}
+        exportAction={
+          <ExportMenu<User>
+            fileBase="users"
+            title="Users"
+            sheetName="Users"
+            disabled={isLoading || isError || (data?.total ?? 0) === 0}
+            columns={
+              [
+                { header: "Name", accessor: (u) => u.name ?? u.fullName },
+                { header: "Username", accessor: (u) => u.username },
+                ...(!hasFixedOrg
+                  ? [
+                      {
+                        header: "Organization",
+                        accessor: (u: User) =>
+                          u.org?.name ?? u.organizationName ?? "",
+                      },
+                    ]
+                  : []),
+                { header: "Access Type", accessor: (u) => u.accessType ?? "" },
+                { header: "Status", accessor: (u) => u.status },
+                {
+                  header: "Emails",
+                  accessor: (u) => (u.emails ?? []).join(", "),
+                },
+                { header: "Mobile", accessor: (u) => u.mobile ?? "" },
+                {
+                  header: "Email Alerts",
+                  accessor: (u) => Boolean(u.emailNotificationEnabled),
+                },
+                {
+                  header: "SMS Alerts",
+                  accessor: (u) => Boolean(u.smsNotificationEnabled),
+                },
+                {
+                  header: "Last Login",
+                  accessor: (u) =>
+                    u.lastLoginAt ? formatDateTime(u.lastLoginAt) : "",
+                },
+                {
+                  header: "Created",
+                  accessor: (u) => (u.createdAt ? formatDate(u.createdAt) : ""),
+                },
+              ] satisfies ExportColumn<User>[]
+            }
+            getRows={() =>
+              fetchAllPaginatedRows((exportPage, exportLimit) =>
+                userService.getUsers({
+                  page: exportPage,
+                  limit: exportLimit,
+                  search: debouncedSearch,
+                  orgId: effectiveOrgId,
+                  status:
+                    statusFilter === "ALL" ? "all" : statusFilter.toLowerCase(),
+                }),
+              )
+            }
+          />
+        }
         isLoading={isLoading}
         isError={isError}
         errorMessage={getUserErrorMessage(error, "Unable to load users.")}
